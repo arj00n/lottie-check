@@ -86,10 +86,24 @@ The rest work on an unpacked work dir (`manifest.json`, `animations/`, `images/`
 - `squircle.py DIR [--smoothing 1.0]`: give the frame iOS continuous corners (Figma corner smoothing; 1.0 = 100%). Rebuilds rounded-rect masks and the canvas-sized background rectangle. Corner math ported from [figma-squircle](https://github.com/phamfoo/figma-squircle) (MIT).
 - `clamp_opacity.py DIR`: clamp opacity keyframes above 100 (Figma easing overshoot) that flicker on device.
 - `compress_images.py DIR`: drop unused assets, merge duplicates, pngquant + oxipng.
-- `diff_frames.py OUT_A OUT_B [--cross]`: compare frame PNGs from two `out/` folders.
+- `diff_frames.py OUT_A OUT_B [--cross]`: compare frame PNGs from two `out/` folders. `diff_frames.py a.png b.png heat.png` also writes a heatmap of the differing pixels.
+- `flatten_led.py DIR [--scale K]`: turn LED dot-matrix text into one image per letter, keeping each letter's opacity keyframes.
+- `trim_images.py DIR ASSET_ID[:K] ...`: crop images to their visible pixels and store them at 1/K resolution (3 for soft glows, 1.3333 for 4× art).
+- `webp_images.py`, `scale_canvas.py`, `pipeline.sh`: keep WebP or PNG per image, scale a 1440 export to 1080, and run a whole fix.
 - `lottiekit.py`: shared helpers. `swift/` holds the image tools; they're compiled on first use into `fixes/.bin/`, which needs the Xcode command line tools.
 
 How and when to use each is in the `lottie-fix` skill.
+
+## Claude skill (`lottie-fix`)
+
+The fix process, recipes and gotchas are a Claude Code skill in `claude-skill/skills/lottie-fix/`. It's packaged as a plugin, so a teammate can install it in Claude Code with:
+
+```
+/plugin marketplace add arj00n/lottie-check
+/plugin install lottie-fix@lottie-check
+```
+
+The skill drives the tools in `~/lottie-check`. If they're missing, it asks to clone the repo and run `./install.sh`. `./install.sh` also copies the skill to `~/.claude/skills/lottie-fix`, pointing it at this checkout.
 
 ## Keeping it in sync with Swish
 

@@ -1,0 +1,43 @@
+# Tools
+
+All fix tools are in `~/lottie-check/fixes/`, and each has a usage line at the top. They work on a **work dir**: an unpacked `.lottie` containing `manifest.json`, `animations/*.json` and `images/`. Run them with `python3 -I`.
+
+| Tool | What it does |
+|---|---|
+| `lottie_work.py unpack/pack` | Unpacks a `.lottie` into a work dir and packs it back. Packing writes a zip lottie-android can open. |
+| `rezip_lottie.py in out` | Rewrites a Figma `.lottie` zip without changing its contents. Use it for the "before" baseline. |
+| `pack_lottie.py source.json out.lottie` | Packs an exported Figma `.json` into a `.lottie`. This is the fix for hollow layers. |
+| `layer_summary.py DIR` | Prints one line per layer: index, type, parent, what is animated, masks, mattes, blend mode, and text with its tracking. Read this first. |
+| `android_bake.py DIR --keep A,B -o out.png` | Renders the chosen layers at frame 0 with lottie-android and prints `BBOX x y w h`. Parents and mattes come along automatically. Options: `--fix-tracking`, `--scale IND=PCT`. To pick layers inside a precomp, use `asset_X:IND`. |
+| `bake_blend.py DIR IND` | Bakes a blend-mode layer over what is under it. iOS's Core Animation engine ignores blend modes. |
+| `flatten_shapes.py DIR --min-paths 100` | Replaces static vector-heavy layers, such as halftone textures and outlined art, with images. Add `--scale 3` for a 360-wide export. |
+| `flatten_led.py DIR --scale K` | Turns LED dot-matrix text into one image layer per letter. Each letter is one shape group lit by its own opacity keyframes, and each keeps those keyframes. |
+| `trim_images.py DIR ASSET_ID[:K] ...` | Crops images to their visible pixels and stores them at 1/K resolution, fixing up every layer that uses them. Use K=3 for soft glows, or K=1.3333 to bring 4× art down to 3×. |
+| `clamp_opacity.py DIR` | Clamps opacity keyframes to 0–100. Figma's easing overshoot can make them flicker. |
+| `compress_images.py DIR` | Drops unused images, merges duplicates, and runs pngquant and oxipng. |
+| `webp_images.py DIR Q ALPHA_Q MIN_KB` | For each image of at least MIN_KB, keeps WebP or compressed PNG, whichever is smaller. |
+| `scale_canvas.py DIR 1080` | Scales a larger export (for example 1440 wide) down to 1080 wide, resampling the images to stay 1:1. |
+| `squircle.py DIR --smoothing 1.0` | Gives rounded frames iOS continuous corners. |
+| `pipeline.sh WORK BAKE "MOVE" ABOVE "BLENDS"` | Runs a whole fix in one go (see the process in SKILL.md). |
+| `examples/bake_promo_banner.py` | A real per-banner bake script for `pipeline.sh`. Copy it and renumber it. |
+| `diff_frames.py A B [--cross]` | Compares the frame PNGs in two lottie-check `out/` folders. Without `--cross` it compares fix vs original; with `--cross`, iOS vs Android. |
+| `diff_frames.py a.png b.png heat.png` | Compares two frames and writes a heatmap: the differing pixels in red over a dimmed `b`. It also prints `off bbox x y w h`. |
+| `~/lottie-check/bin/Rasterize mini.json ...` | Renders frame 0 of each mini comp with lottie-ios and prints `BBOX path x y w h`. In a source checkout it lives at `ios-harness/.build/release/Rasterize`. |
+| `lottiekit.py` | Shared helpers: `load`/`save`, `layer_lists`, `image_layer()`, `add_image_asset()`, `dedupe_images`, `drop_unused_assets`. |
+
+The Swift helpers in `fixes/swift/` compile on first use into `fixes/.bin/`, which needs the Xcode command line tools.
+
+## Reading lottie-check JSON
+
+```bash
+~/lottie-check/lottie-check FILE --no-open --json --force --frames 0,30,60,...,359
+```
+
+- The output is a **list**; read `[0]`.
+- `status` is pass, warn or fail.
+- `out` is the folder of frame PNGs.
+- `lint` has `errors`, `warnings` and `info` (vector paths, images, decoded MB).
+- `ios.detail` should end in `engine=Core Animation`. `Main Thread` means live text or something unsupported is still in the file.
+- `android.notes` holds the draw cost per frame. A fixed banner's p50 is about 0.1–0.3 ms; raw Figma banners run 4–8 ms.
+- `android.error` holds the Android error, if there is one.
+- Each frame passed to `--frames` must be below `op`. The flag needs a value.

@@ -121,8 +121,13 @@ echo "Right-click .lottie/.json files → Quick Actions → Check Lottie"
 
 if command -v claude >/dev/null; then
   step "Claude Code skill: lottie-fix"
-  mkdir -p "$HOME/.claude/skills/lottie-fix"
-  sed "s#~/lottie-check#$DIR#g" "$DIR/claude-skill/lottie-fix/SKILL.md" > "$HOME/.claude/skills/lottie-fix/SKILL.md"
+  SKILL_SRC="$DIR/claude-skill/skills/lottie-fix"
+  rm -rf "$HOME/.claude/skills/lottie-fix"
+  for f in "$SKILL_SRC"/**/*.md; do
+    t="$HOME/.claude/skills/lottie-fix/${f#$SKILL_SRC/}"
+    mkdir -p "${t:h}"
+    sed "s#~/lottie-check#$DIR#g" "$f" > "$t"
+  done
   echo "In Claude Code: \"fix this lottie: <path>\""
 fi
 

@@ -1,0 +1,16 @@
+{
+  "name": "lottie-check",
+  "owner": {
+    "name": "arj00n"
+  },
+  "metadata": {
+    "description": "Pre-ship checker and fix skill for Lottie animations on lottie-ios and lottie-android"
+  },
+  "plugins": [
+    {
+      "name": "lottie-fix",
+      "source": "./claude-skill",
+      "description": "Fix and optimize Figma lottie exports for lottie-ios and lottie-android, checked with lottie-check"
+    }
+  ]
+}
