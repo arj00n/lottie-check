@@ -11,6 +11,11 @@
 - **Frames passed to `--frames` must be below `op`.** A frame equal to `op` errors.
 - **Draw-cost numbers jump when several checks run at once.** Re-run the check alone before reporting a regression.
 - **Heavy heroes vs banners:** banners reach about 0.1 ms Android draw cost. A hero with large images (gta6) stays at about 4 ms, which is expected.
+- **lottie-android doesn't scale blur with screen density.**
+  - **Why:** it draws blur in device pixels, unscaled by the layer matrix, with Skia sigma = 0.577 × (blurriness/2) + 0.5.
+  - **What that means:** on a 360-wide export, a 3× phone shows about a third of the blur that the 1× check frame shows.
+  - **When baking a blur at K×:** set the blurriness to K × b + (K − 1) × 1.732 to keep the design's softness. `bake_blurred_particles.py` does this for you.
+  - **On a 1080-wide (3×) export:** no correction is needed.
 - **Never crop with `sips -c … --cropOffset 0 0`.** It ignores a zero offset and crops from the centre. `trim_images.py` crops in Python and uses sips only to resize.
 - **A big diff right across a frame means a layer has moved.** Use the heatmap form of `diff_frames.py` to find which one, and open the image before blaming the renderer.
 - **No PIL or ImageMagick on a stock Mac.** The tools use pure-Python PNG decoding, sips, cwebp, pngquant and oxipng.
