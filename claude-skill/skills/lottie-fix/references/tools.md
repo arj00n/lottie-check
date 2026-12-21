@@ -20,6 +20,7 @@ All fix tools are in `~/lottie-check/fixes/`, and each has a usage line at the t
 | `squircle.py DIR --smoothing 1.0` | Gives rounded frames iOS continuous corners. |
 | `pipeline.sh WORK BAKE "MOVE" ABOVE "BLENDS"` | Runs a whole fix in one go (see the process in SKILL.md). |
 | `examples/bake_promo_banner.py` | A real per-banner bake script for `pipeline.sh`. Copy it and renumber it. |
+| `examples/bake_blurred_particles.py` | Bakes blurred, matted particles (snowfall) into one image per particle under a single shared matte. Set it up with the env vars `SNOW=asset_id` and `SC=3`, or `SC=1` for a 3× export. |
 | `diff_frames.py A B [--cross]` | Compares the frame PNGs in two lottie-check `out/` folders. Without `--cross` it compares fix vs original; with `--cross`, iOS vs Android. |
 | `diff_frames.py a.png b.png heat.png` | Compares two frames and writes a heatmap: the differing pixels in red over a dimmed `b`. It also prints `off bbox x y w h`. |
 | `~/lottie-check/bin/Rasterize mini.json ...` | Renders frame 0 of each mini comp with lottie-ios and prints `BBOX path x y w h`. In a source checkout it lives at `ios-harness/.build/release/Rasterize`. |

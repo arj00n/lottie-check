@@ -60,6 +60,18 @@ Paths are relative to `~/lottie-check/fixes/`. `DIR` is a work dir.
 - **Cause:** only Android draws them.
 - **Fix:** bake the layer with `android_bake.py --keep IND`. Blurs are soft, so an image at 1/3 resolution with layer scale 300 is fine.
 
+### Blurred moving particles (snowfall, each flake blurred and matted)
+- **Signs:** dozens of tiny precomps, each a shape with animated position, a blur on its wrapper precomp (`ef` with `ty` 29), and a copy of the same matte. In winter-specials that meant 37 flakes, 39 mattes, and 1.6–6.9 ms of Android draw cost.
+- **What's wrong:** iOS draws the flakes sharp. Android draws them soft, but pays an offscreen pass for each one.
+- **Fix:** run `fixes/examples/bake_blurred_particles.py` from your bake script, with `SNOW=<snowfall precomp id>`:
+  - `SC=3` for a 360-wide export;
+  - `SC=1` for a 1080-wide (3×) export.
+- **What it does:**
+  1. Renders every flake, blur included, with lottie-android on one grid.
+  2. Swaps each shape for an image layer that keeps the flake's position keyframes.
+  3. Draws all the flakes in one precomp under a single matte.
+- **Result:** 3 mattes, about 0.2 ms, and flakes as soft on iOS as on Android.
+
 ### A precomp looks darker on Android while it fades
 - **Cause:** lottie-android applies a precomp's opacity to each child separately, so stacked children show through each other.
 - **Fix:**
