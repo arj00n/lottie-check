@@ -1,6 +1,6 @@
 ---
 name: lottie-fix
-description: Fix, optimize or shrink Lottie animations (.lottie or Lottie .json, usually Figma exports) so they play correctly on lottie-ios 4.5.0 and lottie-android 6.5.2, checked with lottie-check. Use when a lottie fails or warns in lottie-check, won't play on iOS or Android, looks different on the two platforms (missing ₹, wrong fonts, blend modes, blurs), is flagged heavy (vector paths, mattes, image MB), or needs to get under a size target such as 200 KB. Also for "fix this lottie", "optimize these lotties", "fix and rename".
+description: Fix, optimize or shrink Lottie animations (.lottie or Lottie .json, usually Figma exports) so they play correctly on lottie-ios 4.5.0 and lottie-android 6.5.2, checked with lottie-check. Use when a lottie fails or warns in lottie-check, won't play on iOS or Android, looks different on the two platforms (missing ₹, wrong fonts, blend modes, blurs), is flagged heavy (vector paths, mattes, image MB), or needs to get under a size target such as 200 KB. Also for dotLottie v2 files with state machines that lag or jank on the dotLottie player (ThorVG), and for "fix this lottie", "optimize these lotties", "fix and rename", "this lottie is lagging".
 ---
 
 # Fix and optimize lotties
@@ -12,6 +12,17 @@ The Swish app plays lotties with **lottie-ios 4.5.0** and **lottie-android 6.5.2
 - weigh 0.5–3 MB.
 
 This skill turns them into small files that look identical on both platforms.
+
+## Two players: check which one plays the file
+
+| File | Played by | Test with |
+|---|---|---|
+| dotLottie v1 (`animations/`, `images/`) or `.json` | lottie-react-native → lottie-ios 4.5.0 / lottie-android 6.5.2 | `lottie-check` |
+| dotLottie v2 (`a/`, `i/`, `s/`, manifest `"version":"2"`), usually with `stateMachines` | `@lottiefiles/dotlottie-react-native` 0.13.0 → dotlottie-rs → **ThorVG software renderer** | `fixes/thorvg/bench.mjs` |
+
+- **lottie-check can't judge v2 files.** lottie-ios 4.5 can't open them, so the check fails even on a good file. To compare the two lottie players anyway, convert a copy with `v2tov1.py`.
+- **ThorVG draws every pixel on the CPU each frame.** It has no caching and no partial redraw. A file that is cheap on lottie-android can lag here, and the costs follow different rules: see "Lag on the dotLottie player" in the recipes.
+- **Keep v2 files v2.** Edit a v1 work dir made with `v2tov1.py`, then rebuild with `v1tov2.py WORK ORIGINAL.lottie OUT.lottie`. That keeps the manifest, state machines and markers byte for byte. Check after a rebuild that `s/*.json` and `markers` are unchanged.
 
 ## Setup (once)
 
@@ -30,6 +41,12 @@ brew install pngquant oxipng webp
 ```
 
 It needs macOS and the Xcode command line tools. The check builds its iOS and Android harnesses on first run.
+
+For dotLottie (ThorVG) work, fetch the player core once. It needs Node 18+ and downloads @lottiefiles/dotlottie-web from npm into `~/.lottie-check/thorvg`:
+
+```bash
+zsh ~/lottie-check/fixes/thorvg/setup.sh
+```
 
 ## The standard a fix must meet
 
@@ -110,7 +127,7 @@ Keep it to a few lines:
 - what you changed;
 - the size before and after;
 - lottie-check before and after;
-- the Android draw cost;
+- the Android draw cost, or for dotLottie files the ThorVG ms per frame at 1179 and 996 wide, before and after (per state-machine segment if they differ);
 - the iOS-vs-Android and fix-vs-original diff numbers;
 - what you looked at;
 - the output paths.
