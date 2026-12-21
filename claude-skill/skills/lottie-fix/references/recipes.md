@@ -127,6 +127,64 @@ Find the comp with the most paths (the warning names it) and check what is anima
 - **Soft blur or haze:** store it at 1/3 resolution with layer scale ×3, WebP q90, `alpha_q 100`. `alpha_q 60` caused banding.
 - **Where the bytes go:** `unzip -lv fixed.lottie` shows them. The usual leftovers are one large texture and the JSON (keyframes).
 
+## Lag on the dotLottie player (ThorVG): state machines, dotLottie v2
+
+ThorVG's software renderer clears and redraws the whole buffer every frame. Measure first, then cut the biggest item. Don't assume vector count is the problem. In the xmas HM, 1,400 vectors cost about 1.7 ms of 16 ms, while one background photo cost about 10 ms.
+
+1. **Measure each state.** Run this at 1179 (iPhone 15/16) and 996 (Android card) wide:
+   ```bash
+   node thorvg/bench.mjs FILE.lottie --w 1179 --runs 2
+   ```
+   It prints one line per marker segment, and state-machine states are segments. A 60 fps frame has 16.7 ms. These timings are WASM on a Mac, so phones are slower; judge with ratios.
+2. **Find where the time goes by removing one thing at a time** (work in a v1 copy, rebuild with `v1tov2.py`, re-bench):
+   - all content (floor: the buffer clear);
+   - each big image;
+   - each precomp;
+   - the vector layers;
+   - masks.
+
+   Bench variants within a minute of each other, because timings drift about 0.4 ms between runs.
+3. **Fix what you found,** using these measured costs (1179×1670 canvas):
+
+   | What | Cost | Fix |
+   |---|---|---|
+   | Buffer clear | ~0.63 ns per canvas px (1.25 ms at 1179×1670) | None: it scales with screen area. This is the floor. |
+   | Full-screen bitmap (photo, texture) | 4.4–5.5 ns per screen px, about 8–10 ms at full screen | See below. It can't be made cheap at arbitrary phone widths. |
+   | Translucent layer or precomp holding more than one paint (animated or <100 opacity) | an offscreen pass per frame, 0.6 ms for a small chevron | `python3 -I thorvg/fix_translucent.py DIR` moves the opacity onto the single visible paint. Also delete 0%-opacity shapes and masks that cut nothing. |
+   | Linear gradient fill | ~3.3 ns per covered px when the colour changes along x; nearly free when it changes only along y | Use vertical gradients for shading, and keep horizontal ones to thin rows |
+   | Solid fills with horizontal edges | cheap (~0.3 ns/px) | Use for bands, stripes and bases |
+   | Slanted or vertical edges | ~140 ns per edge, on every pixel row it crosses | Avoid dense patterns: a knit of 90 V-stitches per row costs 58–420 ms |
+   | Repeater copies | each copy is a separate paint, and gradient tables rebuild per copy | Expand into one group of plain `rc` items (−0.1 ms), or merge gradient rows into one shape (8.4 → 7.15 ms) |
+   | Hidden full-size fills under an opaque background | a full solid pass (~0.2 ms) | Crop them to where they show |
+
+4. **For a full-screen background photo, pick a trade-off. Measured on the xmas HM at 1179 wide, from 15.9 ms:**
+   - **Look identical, −22% (12.5 ms):**
+     1. Split the bitmap at the last row the clip never reaches, so only the strip below it stays under the mask.
+     2. Pre-rotate the big part 90° (layer r=90) so it takes ThorVG's cheaper texmap path, and move it outside the masked precomp.
+     3. Encode it as opaque WebP, and crop the hidden white frame.
+   - **Look close at phone size, −62% (6.0 ms):** redraw the texture as vectors.
+     - Per stitch row: solid horizontal bands (shading), plus two thin rows filled with one horizontal gradient, with a stop every pixel (the staggered dark dashes that read as V stitches).
+     - Stripes: vertical gradients. Motifs: small rects. The wavy band: one gradient polygon.
+     - Close up it shows dashes, not V stitches. Show the user side-by-sides at phone size and zoomed before shipping.
+     - Worked example: `examples/knit_vector_bg/`.
+   - **App-side (not a lottie fix):** draw the background natively behind a transparent lottie. That gave 4.7× faster (3 ms). Render the backdrop with ThorVG itself (`bench.mjs --png`), or the stripes land a few px off.
+5. **Verify:**
+   - `--compare` against the original at 1179 for every state;
+   - render PNGs (`--png --w 540`, plus a zoomed 1179 `--crop`) and look at them;
+   - check that `s/*.json`, the manifest and `markers` are byte-identical to the original;
+   - `--load` for load plus first frame.
+6. **Explain the floor when you report:** the clear, plus the real foreground content, plus one solid pass for an opaque background, plus whatever texture the design needs at the costs above.
+
+**What doesn't help on ThorVG** (measured):
+- Flattening vectors to images: images cost about the same per pixel.
+- Half-resolution images: cost is per screen pixel.
+- Tiling images.
+- JPG or WebP instead of PNG, except opaque WebP outside masks (−1 ms).
+- Moving shapes out from under a clip.
+- Removing overdraw under bands.
+- Hidden states: layers outside the current segment cost nothing.
+- The exact-1:1 image fast path only works at one canvas width.
+
 ## Anything else
 
 Read the iOS and Android error text, inspect the JSON (assets, layers missing keys, unsupported features), and make the smallest change that makes the file pass. If you can't, say what is wrong and what the designer should change in Figma or After Effects.
